@@ -1,0 +1,65 @@
+{
+  "name": "moki-plugin-base",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Moki (EZ Assistant) Manifest v3 官方插件开发基础模板与系统规范文档：Vite + React 19 + TypeScript + Tailwind v4 + shadcn/ui + Recharts + vite-plugin-singlefile + Go MCP Server",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hellolukeding/moki-plugin-base.git"
+  },
+  "homepage": "https://github.com/hellolukeding/moki-plugin-base#readme",
+  "bugs": {
+    "url": "https://github.com/hellolukeding/moki-plugin-base/issues"
+  },
+  "keywords": [
+    "moki",
+    "ez-assistant",
+    "mcp",
+    "mcp-apps",
+    "plugin-template",
+    "react",
+    "golang"
+  ],
+  "scripts": {
+    "dev": "vite --open /src/entries/dev-playground/index.html",
+    "build:ui": "node scripts/build_ui.mjs",
+    "build": "npm run typecheck && npm run build:ui",
+    "typecheck": "tsc --noEmit",
+    "test:ui": "vitest run",
+    "test:go": "cd server && go test ./...",
+    "test": "npm run build && npm run test:ui && npm run test:go",
+    "validate": "python3 scripts/validate_plugin.py",
+    "validate:cli": "node scripts/moki-plugin.mjs validate",
+    "package": "bash scripts/build_plugin_zip.sh"
+  },
+  "dependencies": {
+    "@radix-ui/react-separator": "^1.1.7",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@radix-ui/react-switch": "^1.2.5",
+    "@radix-ui/react-tabs": "^1.1.12",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "recharts": "^2.15.3",
+    "tailwind-merge": "^3.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.4",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.4.1",
+    "jsdom": "^26.1.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vite-plugin-singlefile": "^2.2.0",
+    "vitest": "^3.1.4"
+  }
+}

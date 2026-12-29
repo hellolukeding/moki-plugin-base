@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "moki-plugin-base": {
+      "displayName": "Moki React 插件模板服务",
+      "description": "提供右侧 React 工作台与消息内 Recharts 图表卡片的 MCP 工具与 UI 资源",
+      "transport": "stdio",
+      "command": "${plugin_root}/runtimes/macos-arm64/moki-plugin-base-mcp",
+      "args": [],
+      "cwd": "${plugin_root}/mcp/moki-plugin-base",
+      "startupTimeoutMs": 15000,
+      "toolTimeoutMs": 60000
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "format_version": 3,
+  "name": "moki-plugin-base",
+  "display_name": "Moki React 插件基础模板",
+  "description": "基于 Vite + React + TypeScript + Tailwind CSS + shadcn/ui + Recharts + vite-plugin-singlefile 的 Moki Manifest v3 全栈插件模板，内置右侧工作台（含本地 Docker / 外部托管服务可配置设置与主会话双向联动）与消息内轻量图表卡片。",
+  "version": "0.3.0",
+  "min_host_version": "0.38.0",
+  "icon": "resources/icon.webp",
+  "category": "development",
+  "tags": [
+    "插件模板",
+    "React",
+    "MCP",
+    "工作台",
+    "脚手架"
+  ],
+  "release_notes": "- 升级至 Moki Manifest v3 规范（min_host_version 0.38.0）\n- 配备全新 512×512 WebP 品牌图标并绑定至工作台与图表卡片\n- 升级模板校验脚本以支持 Manifest v3 图标与元数据契约检查",
+  "author": "Moki Plugin Contributors",
+  "homepage": "https://github.com/hellolukeding/moki-plugin-base",
+  "platforms": [
+    { "os": "macos", "arch": "arm64" },
+    { "os": "windows", "arch": "x64" }
+  ],
+  "skills": [
+    "moki-plugin-base"
+  ],
+  "mcp": [
+    "moki-plugin-base"
+  ],
+  "configuration": [],
+  "external_software": [],
+  "ui": {
+    "entries": [
+      {
+        "id": "chart-card",
+        "title": "指标趋势图表卡片",
+        "kind": "card",
+        "icon": "resources/icon.webp",
+        "resource": {
+          "type": "mcp",
+          "server": "moki-plugin-base",
+          "uri": "ui://moki-plugin-base/chart-card"
+        },
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "subtitle": { "type": "string" },
+            "chart_type": {
+              "type": "string",
+              "enum": ["area", "bar", "line", "donut"]
+            },
+            "unit": { "type": "string" },
+            "metric_key": { "type": "string" },
+            "summary": { "type": "string" },
+            "points": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["label", "value"],
+                "properties": {
+                  "label": { "type": "string" },
+                  "value": { "type": "number" },
+                  "secondary": { "type": "number" }
+                }
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "capabilities": [
+          "open-app",
+          "set-composer-draft",
+          "save-snapshot",
+          "call-tool"
+        ],
+        "snapshot_schema": "moki_base_chart_card_v1",
+        "readable_snapshot_schemas": [
+          "moki_base_chart_card_v1"
+        ]
+      },
+      {
+        "id": "workbench-app",
+        "title": "Moki 插件工作台",
+        "kind": "app",
+        "icon": "resources/icon.webp",
+        "resource": {
+          "type": "mcp",
+          "server": "moki-plugin-base",
+          "uri": "ui://moki-plugin-base/workbench-app"
+        },
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "tab": {
+              "type": "string",
+              "enum": ["overview", "records", "settings"]
+            },
+            "metric_key": { "type": "string" },
+            "query": { "type": "string" },
+            "record_id": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "capabilities": [
+          "call-tool",
+          "set-composer-draft"
+        ]
+      }
+    ]
+  }
+}

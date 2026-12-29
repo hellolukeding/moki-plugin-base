@@ -1,0 +1,14 @@
+node_modules/
+.build-tmp/
+dist/
+coverage/
+.DS_Store
+*.log
+*.tgz
+.env
+.env.*
+scripts/__pycache__/
+server/internal/ui/assets/*.html
+!server/internal/ui/assets/.gitkeep
+plugin/resources/*.html
+!plugin/resources/.gitkeep

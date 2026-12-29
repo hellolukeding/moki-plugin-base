@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Moki (EZ Assistant) 原生双套明暗主题变量 + shadcn/ui 语义 Token 映射
+ * 严格对齐 Moki default_light / default_dark 视觉体系，并在宿主推送 theme 时零刷新同步。
+ */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Moki 原生浅色色板 */
+  --moki-bg: #f8f9fb;
+  --moki-card: #ffffff;
+  --moki-surface-subtle: #f1f3f6;
+  --moki-sidebar: #f7f8fa;
+  --moki-border: #e2e5eb;
+  --moki-text: #252932;
+  --moki-text-secondary: #5f6673;
+
+  /* shadcn/ui 语义变量（自动兼容宿主下发的 --ez-primary 等变量） */
+  --background: var(--moki-bg);
+  --foreground: var(--moki-text);
+  --card: var(--moki-card);
+  --card-foreground: var(--moki-text);
+  --popover: var(--moki-card);
+  --popover-foreground: var(--moki-text);
+  --primary: var(--ez-primary, #10a37f);
+  --primary-foreground: #ffffff;
+  --secondary: var(--moki-surface-subtle);
+  --secondary-foreground: var(--moki-text);
+  --muted: var(--moki-surface-subtle);
+  --muted-foreground: var(--moki-text-secondary);
+  --accent: var(--moki-surface-subtle);
+  --accent-foreground: var(--moki-text);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: var(--moki-border);
+  --input: var(--moki-border);
+  --ring: var(--ez-primary, #10a37f);
+  --radius: 0.625rem;
+
+  /* 图表语义色板（浅色高对比） */
+  --chart-1: #10a37f;
+  --chart-2: #3b82f6;
+  --chart-3: #f59e0b;
+  --chart-4: #8b5cf6;
+  --chart-5: #ec4899;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Moki 原生深色色板 */
+  --moki-bg: #141518;
+  --moki-card: #1b1d22;
+  --moki-surface-subtle: #24272e;
+  --moki-sidebar: #101114;
+  --moki-border: #2a2e38;
+  --moki-text: #eceef2;
+  --moki-text-secondary: #a6adb9;
+
+  /* shadcn/ui 语义变量（深色） */
+  --background: var(--moki-bg);
+  --foreground: var(--moki-text);
+  --card: var(--moki-card);
+  --card-foreground: var(--moki-text);
+  --popover: var(--moki-card);
+  --popover-foreground: var(--moki-text);
+  --primary: var(--ez-primary, #2fc49b);
+  --primary-foreground: #0d1614;
+  --secondary: var(--moki-surface-subtle);
+  --secondary-foreground: var(--moki-text);
+  --muted: var(--moki-surface-subtle);
+  --muted-foreground: var(--moki-text-secondary);
+  --accent: var(--moki-surface-subtle);
+  --accent-foreground: var(--moki-text);
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: var(--moki-border);
+  --input: var(--moki-border);
+  --ring: var(--ez-primary, #2fc49b);
+  --radius: 0.625rem;
+
+  /* 图表语义色板（深色柔和提亮） */
+  --chart-1: #34d399;
+  --chart-2: #60a5fa;
+  --chart-3: #fbbf24;
+  --chart-4: #a78bfa;
+  --chart-5: #f472b6;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family:
+      -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+/* 卡片模式：去掉外层额外滚动条，由 ResizeObserver 上报自然高度 */
+html[data-surface="card"],
+html[data-surface="card"] body {
+  background-color: transparent;
+  overflow: hidden;
+}
