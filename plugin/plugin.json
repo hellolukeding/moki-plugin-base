@@ -3,7 +3,7 @@
   "name": "moki-plugin-base",
   "display_name": "Moki React 插件基础模板",
   "description": "基于 Vite + React + TypeScript + Tailwind CSS + shadcn/ui + Recharts + vite-plugin-singlefile 的 Moki Manifest v3 全栈插件模板，内置右侧工作台（含本地 Docker / 外部托管服务可配置设置与主会话双向联动）与消息内轻量图表卡片。",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "min_host_version": "0.38.0",
   "icon": "resources/icon.webp",
   "category": "development",
@@ -14,7 +14,7 @@
     "工作台",
     "脚手架"
   ],
-  "release_notes": "- 升级至 Moki Manifest v3 规范（min_host_version 0.38.0）\n- 配备全新 512×512 WebP 品牌图标并绑定至工作台与图表卡片\n- 升级模板校验脚本以支持 Manifest v3 图标与元数据契约检查",
+  "release_notes": "- 全面对齐 Moki v0.39.0 无头凭据协商与极速响应规范（保持 Manifest v3 / min_host_version 0.38.0 向下兼容）\n- MCP Server 新增 capabilities.experimental[\"ez-assistant\"].setup、hot_tools 高频工具直出、api_key_ref SecretVault 零明文注入与结构化 auth_required\n- 同步更新全套标准开发文档（docs/01–07）与静态校验脚本（含 MKI-005 检查）",
   "author": "Moki Plugin Contributors",
   "homepage": "https://github.com/hellolukeding/moki-plugin-base",
   "platforms": [

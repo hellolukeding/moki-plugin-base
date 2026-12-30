@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Moki Manifest](https://img.shields.io/badge/Moki%20Manifest-v3-10a37f.svg)](./docs/02-manifest-and-packaging-spec.md)
-[![Min Host](https://img.shields.io/badge/Moki%20Host-%3E%3D%200.38.0-6366f1.svg)](./docs/01-architecture-and-lifecycle.md)
+[![Min Host](https://img.shields.io/badge/Moki%20Host-%3E%3D%200.38.0%20%7C%20v0.39.0%20Headless-6366f1.svg)](./docs/04-mcp-server-and-bridge-api.md)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%2B%20Go%20MCP-0ea5e9.svg)](#技术栈与核心特性)
 
 **Moki（原 EZ Assistant）官方风格插件开发基础模板与系统化开发规范文档库。**
@@ -20,9 +20,9 @@
 | **[01. 架构总览与插件生命周期](./docs/01-architecture-and-lifecycle.md)** | 双进程拓扑、四大能力形态、运行期目录与 Host 注入环境变量、跨来源切换（`source_conflict`）与 MCP 自动热刷新 |
 | **[02. Manifest v3 清单、图标资产与打包规范](./docs/02-manifest-and-packaging-spec.md)** | `format_version` v1/v2/v3 兼容矩阵、压缩包白名单与体量红线、`plugin.json` 全量字段、8 大分类枚举、图标与 SVG 静态安全规范、Skill/MCP/UI 声明细则 |
 | **[03. MCP Apps UI 协议与宿主双向接口参考](./docs/03-mcp-apps-ui-protocol.md)** | 严格握手时序、双套明暗主题色板、`tools/call`、`size-changed`、`ui/update-model-context`、`workbenchActions`、`send-message` 三级防抖、`open-app`/`post-message`、`save-snapshot`、HITL 卡片交互、原生文件桥（`pick-files`/`save-file`）与通用 DOM 感知 |
-| **[04. MCP 服务端开发与本机回调桥 API](./docs/04-mcp-server-and-bridge-api.md)** | stdio JSON-RPC 规范、`_meta.ui` 绑定卡片、Docker / 外部托管服务双模式配置规范，以及 `/plugin-bridge/v1`（`/targets`、`/reply` 外部客户托管接待、`/notifications` 主动通知）完整 HTTP API 参考 |
-| **[05. Agent 内置插件联动工具与 Skill 指南](./docs/05-agent-tools-and-skill-guide.md)** | `publish_card`（含 `wait_for_result` HITL）、`open_ui_app`、`read_ui_app_context`、`act_ui_app`（语义动作 + 7 种 DOM 操作）、`notify_user` 完整 Schema 与 `SKILL.md` 编写范式 |
-| **[06. 静态校验、诊断码大全与企业中心发布](./docs/06-validation-diagnostics-and-publishing.md)** | `validate_plugin.py` 与官方零依赖 CLI [`scripts/moki-plugin.mjs`](./scripts/moki-plugin.mjs) 用法、全部结构化诊断码排错表、三态版本生命周期、多组织分发治理与 GitHub Actions CI/CD 发布示例 |
+| **[04. MCP 服务端开发、v0.39.0 无头协议与本机回调桥 API](./docs/04-mcp-server-and-bridge-api.md)** | stdio JSON-RPC 规范、`_meta.ui` 卡片绑定、**`hot_tools` 高频直出、`SecretVault` `*_ref` 零明文注入、结构化 `auth_required`、`destructiveHint`/`undoable`**、Docker/外部托管双模式与订阅载荷精简，以及 `/plugin-bridge/v1` 完整 HTTP API 参考 |
+| **[05. Agent 内置插件联动工具与 Skill 指南](./docs/05-agent-tools-and-skill-guide.md)** | `publish_card`（含 `wait_for_result` HITL 与助理模式 `CardRef`）、`open_ui_app`（协作侧栏/助理居中 Modal）、`read_ui_app_context`、`act_ui_app`、**`request_credential`**、`notify_user` 完整 Schema 与 `SKILL.md` 编写范式 |
+| **[06. 静态校验、诊断码大全与企业中心发布](./docs/06-validation-diagnostics-and-publishing.md)** | `validate_plugin.py`、`moki-plugin-vetter`（**`MKI-001`–`MKI-005`**）与官方零依赖 CLI [`scripts/moki-plugin.mjs`](./scripts/moki-plugin.mjs) 用法、全部结构化诊断码排错表、三态版本生命周期、多组织分发治理与 GitHub Actions CI/CD 发布示例 |
 | **[07. 沙箱安全模型、避坑指南与发版清单](./docs/07-security-sandbox-and-checklist.md)** | 沙箱代理 CSP 上界、禁用 API 替代方案、`data-sensitive="true"` 硬隔离铁律、高频 FAQ 与发版交付前终极自检表 |
 | **[快速开发 SOP（单页速览）](./PLUGIN_DEVELOPMENT_GUIDE.md)** | 基于本模板新建插件的 7 步实战 SOP 速查 |
 
@@ -30,8 +30,9 @@
 
 ## 技术栈与核心特性
 
-1. **Manifest v3 源码驱动开箱即用（`min_host_version: 0.38.0`）**
+1. **Manifest v3 + Moki `0.39.0` 无头协议开箱即用（向下兼容 `0.38.0+`）**
    - 内置 `icon`（WebP 512×512）、`category`、`tags`、`release_notes`、`author`、`homepage` 全套展示元数据；
+   - Go MCP 服务端完整示范 `capabilities.experimental["ez-assistant"].setup`、`hot_tools` 高频工具直出、`_meta["ez-assistant/setup"].secret_ref_fields`（`api_key_ref` 零明文注入 + 拒绝未解析 `sec_ref_*`）与结构化 `auth_required` 错误响应，零告警通过 `MKI-005` 体检；
    - 随仓附带官方零依赖三端一致校验与发布 CLI [`scripts/moki-plugin.mjs`](./scripts/moki-plugin.mjs)。
 2. **双入口单文件 React 打包（严格 `< 2 MiB`）**
    - `workbench-app.html`（`kind: "app"`）：右侧完整工作台，含概览图表、记录检索筛选与本地 Docker / 外部托管服务设置面板；
@@ -73,7 +74,7 @@ npm test
 npm run package
 
 # 6. 单独调用官方零依赖 CLI 校验任意插件包
-npm run validate:cli -- ./dist/moki-plugin-base-0.3.0.zip
+npm run validate:cli -- ./dist/moki-plugin-base-0.4.0.zip
 ```
 
 ---

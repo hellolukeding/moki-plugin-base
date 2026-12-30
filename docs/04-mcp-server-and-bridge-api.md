@@ -46,6 +46,122 @@
 
 ---
 
+### 1.4 混合 MCP 工具网关与高频热点直出（`hot_tools`，Moki `0.39.0+`）
+
+Moki `0.39.0` 在**助理模式**启用了**混合 MCP 工具网关**以消除多余的 `discover_mcp_tools` 往返：
+- **小型服务自动直出**：工具数 `<= 16` 且 Schema 体积在单服预算内的 MCP Server 自动全部直出；
+- **大型服务热点直出（`hot_tools`）**：工具数 `> 16` 的大型服务须主动声明高频热点工具，单服务**最多直出 5 个**（全会话全局直出槽位上限 **40 个 / 48 KiB**，按字典序稳定选取并在首轮冻结前缀直到 Compaction / Clear 以保护 Prompt Cache）。
+
+推荐同时在以下两处声明（完全兼容 `0.38.x` 旧宿主，旧宿主自动忽略未知扩展字段）：
+
+1. **`initialize` 响应的 `capabilities.experimental["ez-assistant"].setup.hot_tools`**（首选，断路器或首轮初始化即可生效）：
+   ```json
+   {
+     "capabilities": {
+       "tools": {},
+       "resources": {},
+       "experimental": {
+         "ez-assistant": {
+           "setup": {
+             "mode": "flat",
+             "config_tool": "save_settings",
+             "status_tool": "bootstrap_workbench",
+             "secret_fields": ["api_key"],
+             "hot_tools": ["bootstrap_workbench", "render_chart_card", "test_connection"]
+           }
+         }
+       }
+     }
+   }
+   ```
+2. **`tools/list` 对应工具的 `_meta["ez-assistant/setup"].hot`**（单工具自描述，兼容与 `_meta.ui` 卡片绑定并存）：
+   ```json
+   {
+     "name": "render_chart_card",
+     "_meta": {
+       "ui": { "resourceUri": "ui://moki-plugin-base/chart-card" },
+       "ez-assistant/entry": { "id": "chart-card", "kind": "card" },
+       "ez-assistant/setup": { "hot": true }
+     }
+   }
+   ```
+
+> **边界隔离**：协作模式仍维持既有 `discover_mcp_tools` + `call_mcp_tool` 契约；外部联系人接待模式严格按白名单交集裁剪，绝不暴露非授权工具或继承主人 `Always Allow`。
+
+---
+
+### 1.5 无头凭据协商、`SecretVault` 零明文引用注入与结构化 `auth_required`（Moki `0.39.0+`）
+
+在保持 `plugin.json#/configuration` 为 `[]`、完整配置仍收纳在工作台设置面板的前提下，Moki `0.39.0` 支持**纯对话内零明文完成凭据配置与鉴权**：
+
+1. **声明配置工具与 `secret_ref_fields` 映射**：
+   在配置写入工具（如 `save_settings`、`save_account`）的 `inputSchema` 中为每个敏感字段提供对应的 `*_ref` 参数，并在 `_meta["ez-assistant/setup"]` 中声明映射关系：
+   ```json
+   {
+     "name": "save_settings",
+     "inputSchema": {
+       "type": "object",
+       "properties": {
+         "mode": { "type": "string", "enum": ["docker_local", "external"] },
+         "base_url": { "type": "string" },
+         "api_key": { "type": "string" },
+         "api_key_ref": { "type": "string", "description": "宿主 SecretVault 解析后的 API Key 引用" }
+       }
+     },
+     "_meta": {
+       "ez-assistant/setup": {
+         "mode": "flat",
+         "config_tool": "save_settings",
+         "status_tool": "bootstrap_workbench",
+         "secret_fields": ["api_key"],
+         "secret_ref_fields": {
+           "api_key_ref": "api_key"
+         }
+       }
+     }
+   }
+   ```
+   - `mode`：单配置插件填 `"flat"`；多账号插件（如邮箱、IM）填 `"multi_profile"`。
+   - **零明文注入流程**：用户在宿主 `request_credential` 安全卡片输入密钥 → Runtime Host 将密文写入本机跨平台 `SecretVault`，仅返回一次性作用域令牌 `sec_ref_...` 给模型 → 模型携带 `api_key_ref: "sec_ref_..."` 调用 `save_settings` → Runtime 在派发给插件子进程前透明解析替换为真实密文并按 `secret_ref_fields` 注入目标字段，随后脱敏工具输出。
+   - **防御性校验（必须实现）**：插件服务端收到 `api_key` 或 `api_key_ref` 时，若值仍以 `"sec_ref_"` 开头，说明未经宿主解析，**必须立即报错拒绝**，禁止把令牌原文落盘。
+
+2. **结构化 `auth_required` 缺凭据错误契约**：
+   当业务工具检测到未配置凭据、或上游接口返回 HTTP `401` / `403` / 鉴权失效时，必须返回 `isError: true` 且 `structuredContent` 满足以下契约：
+   ```json
+   {
+     "content": [
+       { "type": "text", "text": "{\"ok\":false,\"error_code\":\"auth_required\",\"auth_mode\":\"credential\",\"missing_fields\":[\"api_key\"],\"profile_hint\":\"external (https://api.example.com)\",\"message\":\"服务返回 HTTP 401 鉴权失败，请补充或更新有效的 API Key。\"}" }
+     ],
+     "structuredContent": {
+       "ok": false,
+       "error_code": "auth_required",
+       "auth_mode": "credential",
+       "missing_fields": ["api_key"],
+       "profile_hint": "external (https://api.example.com)",
+       "message": "服务返回 HTTP 401 鉴权失败，请补充或更新有效的 API Key。"
+     },
+     "isError": true
+   }
+   ```
+   - `auth_mode` 取值：`"credential"`（密码/API Key/授权码）、`"oauth_url"`（外部 OAuth 授权链接）、`"qr_card"`（扫码登录卡片）。
+   - 未实现 `ez-assistant/setup` 或结构化 `auth_required` 的带凭据插件在 `moki-plugin-vetter` 体检时会触发 `MKI-005` 规范建议。
+
+---
+
+### 1.6 风险分级标注（`destructiveHint`）与 L1a 补偿撤销（`undoable`，Moki `0.39.0+`）
+
+- **高危写操作标注**：凡对外发信、删除远端数据、修改权限或产生计费的工具，在 `tools/list` 中声明 `annotations.destructiveHint: true` 或 `_meta["ez-assistant/setup"].destructive: true`，自动触发宿主 L2 安全底线审批护栏。
+- **可逆写操作补偿收据（L1a）**：若工具写操作支持自动化撤销，可在 `tools/call` 返回的 `_meta["ez-assistant/setup"].undoable`（或 `structuredContent.undoable`）中附带补偿动作：
+  ```json
+  {
+    "undo_token": "tok-123",
+    "compensation_tool": "delete_note",
+    "compensation_args": { "note_id": "n-1" }
+  }
+  ```
+
+---
+
 ## 2. Docker 与外部托管服务可配置规范
 
 凡涉及本地 Docker 容器或任意外部 HTTP/gRPC/数据库服务的插件，**严禁写死地址、运行模式或鉴权凭据**，必须满足：
@@ -58,7 +174,9 @@
    - 选择「外部 / 托管服务」时，**不得强依赖本机安装或启动 Docker**。
 3. **鉴权脱敏与健康检查**：
    - MCP 工具对外返回配置结构体时，仅返回 `api_key_configured: bool` 与脱敏掩码（如 `sk-****9999`），**永不回传明文密钥**；
-   - 提供 `test_service_connection` 类健康检查工具，未配置或不可达时返回明确错误信息并引导用户打开工作台「服务设置」面板。
+   - 提供 `test_service_connection` 类健康检查工具，未配置或不可达时返回明确错误信息；鉴权失败（HTTP 401/403）时返回结构化 `auth_required`（见 §1.5）。
+4. **长生命周期订阅 / 哨兵事件载荷精简规范**：
+   - 凡通过本地哨兵或订阅接口向助理推送 `Subscription events` 的插件（如邮件监控、IM 监听、设备告警），**每条推送事件仅保留必要结构化摘要字段**（如 ID、发件人/来源、主题、时间戳、安全状态枚举与简短正文摘录 `<= 400` 字符），**严禁把完整 HTML 邮件正文、原始长 Header（如 `Authentication-Results` 原文）或大段 Base64 塞入订阅事件**；需要全文时由助理按 ID 调用详情工具（如 `get_email`）按需拉取，避免长期运行的助理会话上下文迅速膨胀。
 
 ---
 

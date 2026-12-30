@@ -1,7 +1,7 @@
 # Moki 插件开发说明文档与工程标准规范
 
-> 适用范围：基于本模板（`moki-plugin-base`）构建的所有 **Moki（原 EZ Assistant）Manifest v3** 插件（含右侧工作台 `kind: "app"` 与消息内交互卡片 `kind: "card"`；向下兼容 v1 / v2）。
-> 本文档为基于模板的 7 步实战 SOP；完整的系统规范、接口 Schema、`/plugin-bridge/v1` HTTP API、Agent 内置联动工具与企业中心发布指南请参阅 **[`docs/` 目录](./README.md#系统开发文档导航docs)**。
+> 适用范围：基于本模板（`moki-plugin-base v0.4.0`）构建的所有 **Moki（原 EZ Assistant）Manifest v3 + `v0.39.0` 无头协议**插件（含右侧/居中 Modal 工作台 `kind: "app"` 与消息内交互卡片 `kind: "card"`；向下兼容 `0.38.0+` 与 v1 / v2）。
+> 本文档为基于模板的 7 步实战 SOP；完整的系统规范、接口 Schema、`hot_tools` / `SecretVault` / `auth_required` 无头协议、`/plugin-bridge/v1` HTTP API、Agent 内置联动工具与企业中心发布指南请参阅 **[`docs/` 目录](./README.md#系统开发文档导航docs)**。
 
 ---
 
@@ -252,7 +252,7 @@ npm run package
 - [ ] **版本号四方一致**：`plugin/plugin.json`、`package.json`、`server/internal/config/config.go` 与构建后 HTML 中的 `appInfo.version` 完全一致，且符合 3 段 SemVer（`x.y.z`）。
 - [ ] **双主题零刷新验证**：在 `npm run dev` 模拟器及 Moki 真机中切换浅色/深色主题，工作台与图表卡片无闪白、文字与图表对比度清晰。
 - [ ] **卡片高度与联动验证**：消息内图表卡片无纵向滚动条、高度自适应平滑，切换图表形态后刷新不丢失快照，「工作台详情」「追问分析」正常联动。
-- [ ] **配置与敏感区验证**：`plugin.json` 的 `configuration` 为 `[]`；本地 Docker 与外部服务模式可自由切换；敏感输入框均具备 `data-sensitive="true"`；后端日志与响应零明文密钥泄露。
+- [ ] **配置、敏感区与 `v0.39.0` 无头协议验证（`MKI-005`）**：`plugin.json` 的 `configuration` 为 `[]`；本地 Docker 与外部服务模式可自由切换；敏感输入框均具备 `data-sensitive="true"`；MCP 服务端已声明 `capabilities.experimental["ez-assistant"].setup`（含 `hot_tools`）、`secret_ref_fields`（`*_ref` 零明文注入 + 拒绝未解析 `sec_ref_*`）与结构化 `auth_required`；后端日志与响应零明文密钥泄露。
 - [ ] **全量自动化验证通过**：
   - `npm test`（`tsc --noEmit` + `vitest run` + `go test ./...`）全部绿灯；
   - `npm run package` 一次性跑通并输出 `[OK]`。

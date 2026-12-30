@@ -18,18 +18,18 @@ Moki 提供 **模板工程级静态校验（Python）** 与 **三端一致官方
 
 ```bash
 # 1. 本地全量静态校验（无需联网，支持 .zip / .tar.gz / .tgz）
-node scripts/moki-plugin.mjs validate ./dist/moki-plugin-base-0.3.0.zip
+node scripts/moki-plugin.mjs validate ./dist/moki-plugin-base-0.4.0.zip
 # 或以 JSON 结构化输出（便于 CI 解析）
-node scripts/moki-plugin.mjs validate ./dist/moki-plugin-base-0.3.0.zip --json
+node scripts/moki-plugin.mjs validate ./dist/moki-plugin-base-0.4.0.zip --json
 
 # 2. 上传为草稿（draft，默认安全模式）
 export MOKI_PLUGIN_TOKEN="mpt_xxxxxxxxxxxxxxxx"
-node scripts/moki-plugin.mjs publish ./dist/moki-plugin-base-0.3.0.zip \
+node scripts/moki-plugin.mjs publish ./dist/moki-plugin-base-0.4.0.zip \
   --center https://center.example.com \
   --scope system
 
 # 3. 上传并立即发布为正式版（要求该 Token 显式勾选 allow_publish=true）
-node scripts/moki-plugin.mjs publish ./dist/moki-plugin-base-0.3.0.zip \
+node scripts/moki-plugin.mjs publish ./dist/moki-plugin-base-0.4.0.zip \
   --center https://center.example.com \
   --scope organization \
   --publish
@@ -39,7 +39,7 @@ node scripts/moki-plugin.mjs status \
   --center https://center.example.com \
   --scope system \
   --name moki-plugin-base \
-  --version 0.3.0
+  --version 0.4.0
 ```
 
 #### CLI 常用参数与环境变量
@@ -104,6 +104,18 @@ node scripts/moki-plugin.mjs status \
 | `MCP_PLACEHOLDER_INVALID` | 使用了未声明的 `${config.*}` / `${software.*}` 或覆写了保留环境变量 | 在 `plugin.json` 中先声明对应参数/外部软件 |
 | `UI_RESOURCE_MISSING` / `UI_RESOURCE_INVALID` | `resources/*.html` 缺失、超 `2 MiB` 或 `ui://` 资源声明无效 | 先构建单文件 UI 并控制单页体积 `< 2 MiB` |
 | `UI_SCHEMA_INVALID` / `UI_CAPABILITY_INVALID` / `UI_CSP_INVALID` | `input_schema` 非法、`capabilities` 含未知项/超 6 项、或 `csp` 含通配符/非法 Origin | 对照清单规范修正 Schema、能力名与完整 Origin |
+
+### 2.5 Moki 插件规范体检规则（`moki-plugin-vetter` `MKI-001`–`MKI-005`）
+
+除上述打包/上架阻断类诊断外，`moki-plugin-vetter` 安全体检插件还对插件包执行 Moki 工程最佳实践检查（`v0.39.0` 新增 `MKI-005`）：
+
+| 规则码 | 级别 | 检查内容与整改建议 |
+| --- | --- | --- |
+| `MKI-001` | 建议 | 含右侧工作台（`kind: "app"`）的插件应保持 `plugin.json#/configuration` 为 `[]`，避免在宿主平铺表单堆叠参数 |
+| `MKI-002` | 建议 | 插件 HTML 须内置双套明暗主题（`[data-theme="light"]` / `[data-theme="dark"]`）并监听 `ui/notifications/host-context-changed` |
+| `MKI-003` | 建议 | 插件 HTML 敏感凭据输入域与徽章须标注 `data-sensitive="true"` 硬隔离 |
+| `MKI-004` | 建议 | 含交互工作台的插件须遵循握手后才发请求的时序，并提供 `ui/update-model-context` 与 `workbenchActions` |
+| `MKI-005`（`0.39.0+`） | 建议 | 含凭据/工作台设置的插件应补齐无头凭据协商（`capabilities.experimental["ez-assistant"].setup`、`_meta["ez-assistant/setup"]` 的 `config_tool`/`status_tool`/`secret_fields`/`secret_ref_fields`/`hot_tools`）与结构化 `auth_required` 错误契约 |
 
 ---
 

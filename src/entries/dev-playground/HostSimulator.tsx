@@ -97,7 +97,7 @@ export function HostSimulator() {
         pushLog(source, msg.method, msg.params?.appInfo ?? {});
         reply({
           protocolVersion: "2026-01-26",
-          hostInfo: { name: "Moki Dev Simulator", version: "0.37.2" },
+          hostInfo: { name: "Moki Dev Simulator", version: "0.39.0" },
           hostContext: { theme, styles: { variables: { "--ez-primary": accent } } },
           hostCapabilities: {
             serverTools: {},

@@ -55,6 +55,11 @@ Moki 桌面端通过固定代理 `/ui/sandbox-proxy` 渲染所有插件 UI（`ca
 4. **后端落盘与日志脱敏**：
    - 配置文件写入 `$EZ_ASSISTANT_PLUGIN_CONFIG_DIR/settings.json` 并设权限 `0600`；
    - `tools/call` 返回与 `stderr` 日志中严禁打印明文密钥及 `EZ_ASSISTANT_PLUGIN_BRIDGE_TOKEN`。
+5. **无头凭据与 `SecretVault` 零明文铁律（Moki `0.39.0+`）**：
+   - 严禁在插件源码、配置默认值或测试样例以外的运行时回退中硬编码默认账号、密码或 API Key；
+   - 配置写入工具须支持 `*_ref` + `secret_ref_fields` 映射，并防御性拒绝任何未被宿主解析的原始 `sec_ref_*` 字符串；
+   - 严禁通过 SEP-1036 `elicitation(form)` 表单收集敏感凭据字段（宿主会硬拦截），凭据采集必须统一走 `request_credential` 安全卡片或工作台 `data-sensitive="true"` 密码框；
+   - OAuth 授权链接与回调须遵守 loopback 绑定与防 SSRF 校验，绝不把未校验外部 URL 当作本地回调地址。
 
 ---
 
@@ -92,10 +97,11 @@ Moki 桌面端通过固定代理 `/ui/sandbox-proxy` 渲染所有插件 UI（`ca
 - [ ] **元数据完备**：已填写 `icon`（`<= 256 KiB` 且通过安全校验）、`category`（8 选 1）、`tags`（<= 6）、`release_notes`、`author`、`homepage`。
 - [ ] **双主题与视觉验收**：在 `npm run dev` 模拟器及 Moki 真机中切换浅色/深色主题，工作台、图表卡片与图标均无闪白、无低对比度文字。
 - [ ] **卡片与主会话联动**：卡片高度平滑无纵向滚动条，刷新后快照保留；展开工作台、一键直发（含防抖）与 `read_ui_app_context` / `act_ui_app` 均验证正常。
-- [ ] **配置与敏感区安全**：`plugin.json#/configuration` 为 `[]`；本地 Docker 与外部托管模式可自由切换且外部模式不依赖 Docker；全部敏感输入域标注 `data-sensitive="true"`；日志与响应零明文密钥。
+- [ ] **配置与无头凭据安全（`v0.39.0` / `MKI-005`）**：`plugin.json#/configuration` 为 `[]`；本地 Docker 与外部托管模式可自由切换且外部模式不依赖 Docker；全部敏感输入域标注 `data-sensitive="true"`；MCP 服务端已声明 `capabilities.experimental["ez-assistant"].setup`（含 `hot_tools` `<= 5`）、`secret_ref_fields`、`*_ref` 防御性拒绝未解析 `sec_ref_*`、以及缺凭据/401/403 时返回结构化 `auth_required`；日志与响应零明文密钥。
+- [ ] **订阅 / 哨兵载荷精简（如适用）**：推送至助理订阅的每条事件仅包含关键结构化字段与简短摘录（`<= 400` 字），不含完整 HTML 正文或冗长原始头部。
 - [ ] **自动化测试与双校验全绿**：
   - `npm test`（`tsc` + `vitest` + `go test ./...`）全部通过；
-  - `npm run package` 通过 `scripts/validate_plugin.py` **及** `scripts/moki-plugin.mjs validate` 零错误。
+  - `npm run package` 通过 `scripts/validate_plugin.py` **及** `scripts/moki-plugin.mjs validate` 零错误（建议同步跑 `moki-plugin-vetter` 核验 `MKI-001`–`MKI-005`）。
 - [ ] **归档结构核验**（`unzip -l dist/<name>-<ver>.zip`）：
   - 根目录直接包含 `plugin.json`（无外层冗余目录）；
   - 顶层仅含白名单项，无 `.DS_Store`、`.gitkeep`、符号链接或构建缓存；

@@ -73,7 +73,7 @@ describe("Moki React Plugin Base", () => {
   it("debounces repeated sendOrDraft calls in standalone mode", async () => {
     vi.useFakeTimers();
     try {
-      const bridge = new MokiBridge({ appName: "test-app", appVersion: "0.3.0" });
+      const bridge = new MokiBridge({ appName: "test-app", appVersion: "0.4.0" });
       await bridge.connect();
 
       const first = await bridge.sendOrDraft("请分析本周趋势");

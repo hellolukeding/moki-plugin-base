@@ -91,6 +91,21 @@ func (s *Server) Handle(req Request) *Response {
 			"capabilities": map[string]any{
 				"tools":     map[string]any{},
 				"resources": map[string]any{},
+				"experimental": map[string]any{
+					"ez-assistant": map[string]any{
+						"setup": map[string]any{
+							"mode":          "flat",
+							"config_tool":   "save_settings",
+							"status_tool":   "bootstrap_workbench",
+							"secret_fields": []string{"api_key"},
+							"hot_tools": []string{
+								"bootstrap_workbench",
+								"render_chart_card",
+								"test_connection",
+							},
+						},
+					},
+				},
 			},
 		})
 
@@ -157,6 +172,14 @@ func (s *Server) Handle(req Request) *Response {
 	}
 }
 
+func hotMeta() map[string]any {
+	return map[string]any{
+		"ez-assistant/setup": map[string]any{
+			"hot": true,
+		},
+	}
+}
+
 func toolDefinitions() []map[string]any {
 	return []map[string]any{
 		{
@@ -166,6 +189,7 @@ func toolDefinitions() []map[string]any {
 				"type":       "object",
 				"properties": map[string]any{},
 			},
+			"_meta": hotMeta(),
 		},
 		{
 			"name":        "render_chart_card",
@@ -201,11 +225,14 @@ func toolDefinitions() []map[string]any {
 					"id":   "chart-card",
 					"kind": "card",
 				},
+				"ez-assistant/setup": map[string]any{
+					"hot": true,
+				},
 			},
 		},
 		{
 			"name":        "save_settings",
-			"description": "持久化保存工作台服务设置（部署模式、服务地址、Docker 参数及可选脱敏密钥）到插件配置目录",
+			"description": "持久化保存工作台服务设置（部署模式、服务地址、Docker 参数及可选脱敏密钥，支持宿主 SecretVault 通过 api_key_ref 零明文注入）到插件配置目录",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -215,12 +242,25 @@ func toolDefinitions() []map[string]any {
 					"docker_port":     map[string]any{"type": "integer"},
 					"docker_data_dir": map[string]any{"type": "string"},
 					"api_key":         map[string]any{"type": "string"},
+					"api_key_ref":     map[string]any{"type": "string", "description": "宿主 SecretVault 解析后的服务 API Key 引用"},
+					"clear_api_key":   map[string]any{"type": "boolean"},
+				},
+			},
+			"_meta": map[string]any{
+				"ez-assistant/setup": map[string]any{
+					"mode":          "flat",
+					"config_tool":   "save_settings",
+					"status_tool":   "bootstrap_workbench",
+					"secret_fields": []string{"api_key"},
+					"secret_ref_fields": map[string]any{
+						"api_key_ref": "api_key",
+					},
 				},
 			},
 		},
 		{
 			"name":        "test_connection",
-			"description": "检测当前配置的本地 Docker 或外部托管服务地址连通性",
+			"description": "检测当前配置的本地 Docker 或外部托管服务地址连通性；若上游返回 401/403 鉴权失败则返回结构化 auth_required",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -228,6 +268,7 @@ func toolDefinitions() []map[string]any {
 					"base_url": map[string]any{"type": "string"},
 				},
 			},
+			"_meta": hotMeta(),
 		},
 	}
 }
@@ -325,8 +366,15 @@ func (s *Server) callTool(name string, args map[string]any) map[string]any {
 		if v := strings.TrimSpace(strArg(args, "docker_data_dir", "")); v != "" {
 			stored.DockerDataDir = v
 		}
-		if v := strings.TrimSpace(strArg(args, "api_key", "")); v != "" {
-			stored.APIKey = v
+		if clearFlag, ok := args["clear_api_key"].(bool); ok && clearFlag {
+			stored.APIKey = ""
+		}
+		apiKey, apiKeySet, err := resolveSecretArg(args, "api_key", "api_key_ref")
+		if err != nil {
+			return toolError(err.Error())
+		}
+		if apiKeySet {
+			stored.APIKey = apiKey
 		}
 		if err := config.Save(stored); err != nil {
 			return toolError(fmt.Sprintf("保存配置失败：%v", err))
@@ -335,6 +383,7 @@ func (s *Server) callTool(name string, args map[string]any) map[string]any {
 
 	case "test_connection":
 		stored := config.Load()
+		mode := strings.TrimSpace(strArg(args, "mode", stored.Mode))
 		target := strings.TrimSpace(strArg(args, "base_url", stored.BaseURL))
 		if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
 			stored.HealthStatus = "unreachable"
@@ -368,6 +417,15 @@ func (s *Server) callTool(name string, args map[string]any) map[string]any {
 			}, "服务不可达")
 		}
 		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			stored.HealthStatus = "unreachable"
+			_ = config.Save(stored)
+			return toolAuthRequired(
+				[]string{"api_key"},
+				fmt.Sprintf("%s (%s)", mode, target),
+				fmt.Sprintf("服务 %s 返回 HTTP %d 鉴权失败，请补充或更新有效的 API Key。", target, resp.StatusCode),
+			)
+		}
 		reachable := resp.StatusCode >= 200 && resp.StatusCode < 500
 		if reachable {
 			stored.HealthStatus = "healthy"
@@ -428,6 +486,50 @@ func toolError(message string) map[string]any {
 		},
 		"isError": true,
 	}
+}
+
+// toolAuthRequired 返回 Moki v0.39.0 规范的结构化 auth_required 响应，
+// 供宿主识别后在桌面端拉起 Owner 专用 request_credential 安全卡片或在 IM/Device 端做脱敏降级引导。
+func toolAuthRequired(missingFields []string, profileHint, message string) map[string]any {
+	if len(missingFields) == 0 {
+		missingFields = []string{"api_key"}
+	}
+	sc := map[string]any{
+		"ok":             false,
+		"error_code":     "auth_required",
+		"auth_mode":      "credential",
+		"missing_fields": missingFields,
+		"message":        message,
+	}
+	if strings.TrimSpace(profileHint) != "" {
+		sc["profile_hint"] = profileHint
+	}
+	encoded, _ := json.Marshal(sc)
+	return map[string]any{
+		"content": []map[string]any{
+			{"type": "text", "text": string(encoded)},
+		},
+		"structuredContent": sc,
+		"isError":           true,
+	}
+}
+
+// resolveSecretArg 同时兼容工作台 UI 直传字段与宿主 SecretVault 解析注入的 *_ref 字段，
+// 并防御性拒绝任何未被宿主解析的原始 sec_ref_* 令牌字符串。
+func resolveSecretArg(args map[string]any, directKey, refKey string) (string, bool, error) {
+	if raw, ok := args[directKey].(string); ok && strings.TrimSpace(raw) != "" {
+		if strings.HasPrefix(strings.TrimSpace(raw), "sec_ref_") {
+			return "", false, fmt.Errorf("unresolved secret reference in %s; must be resolved by Moki host", directKey)
+		}
+		return raw, true, nil
+	}
+	if rawRef, ok := args[refKey].(string); ok && strings.TrimSpace(rawRef) != "" {
+		if strings.HasPrefix(strings.TrimSpace(rawRef), "sec_ref_") {
+			return "", false, fmt.Errorf("unresolved secret reference in %s; must be resolved by Moki host", refKey)
+		}
+		return rawRef, true, nil
+	}
+	return "", false, nil
 }
 
 func ok(id json.RawMessage, result any) *Response {

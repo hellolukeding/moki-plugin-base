@@ -9,7 +9,7 @@ import (
 
 const (
 	PluginName = "moki-plugin-base"
-	Version    = "0.3.0"
+	Version    = "0.4.0"
 )
 
 // StoredSettings 保存到 EZ_ASSISTANT_PLUGIN_CONFIG_DIR 的插件运行时配置（含敏感凭据，仅落盘不回传明文）。

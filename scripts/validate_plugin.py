@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Moki v2 React plugin manifest, source safety, single-file HTML syntax/size, and zip contract."""
+"""Validate Moki Manifest v3 / v0.39.0 React plugin manifest, source safety, headless setup contract, HTML syntax/size, and zip layout."""
 
 from __future__ import annotations
 
@@ -157,13 +157,23 @@ def check_zip(zip_path: Path, plugin_name: str, expected_version: str) -> None:
         assert manifest["version"] == expected_version
 
 
+def check_headless_contract() -> None:
+    """Align with moki-plugin-vetter MKI-005: verify MCP server declares ez-assistant/setup, hot_tools, secret_ref_fields, and structured auth_required."""
+    mcp_go = (ROOT / "server" / "internal" / "mcp" / "server.go").read_text(encoding="utf-8")
+    assert "ez-assistant/setup" in mcp_go, "MCP server missing _meta[\"ez-assistant/setup\"] declaration (MKI-005)"
+    assert '"hot_tools"' in mcp_go, "MCP server missing capabilities.experimental[\"ez-assistant\"].setup.hot_tools"
+    assert '"secret_ref_fields"' in mcp_go, "MCP server missing secret_ref_fields mapping for SecretVault injection"
+    assert '"auth_required"' in mcp_go, "MCP server missing structured auth_required error contract (MKI-005)"
+
+
 def main() -> None:
     plugin_name, ver = check_manifest()
     check_source_safety()
+    check_headless_contract()
     check_html_files(ver)
     if len(sys.argv) > 1:
         check_zip(Path(sys.argv[1]), plugin_name, ver)
-    print(f"[OK] {plugin_name} v{ver} manifest, React source safety, single-file HTML & package checks passed.")
+    print(f"[OK] {plugin_name} v{ver} manifest, React source safety, v0.39.0 headless contract, single-file HTML & package checks passed.")
 
 
 if __name__ == "__main__":

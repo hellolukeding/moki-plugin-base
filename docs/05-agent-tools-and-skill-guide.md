@@ -1,6 +1,6 @@
 # 05. Agent 内置插件联动工具与 Skill 编写指南
 
-除了调用插件自身暴露的 MCP 工具之外，Moki 主会话 Agent 还内置了 **5 个与插件深度联动的原生工具**。理解这些内置工具的参数契约，并在 `skills/<name>/SKILL.md` 中清晰引导 Agent 正确串联它们，是打造丝滑插件体验的关键。
+除了调用插件自身暴露的 MCP 工具之外，Moki 主会话 Agent 还内置了 **6 个与插件深度联动的原生工具**。理解这些内置工具的参数契约与助理模式行为差异，并在 `skills/<name>/SKILL.md` 中清晰引导 Agent 正确串联它们，是打造丝滑插件体验的关键。
 
 ---
 
@@ -8,10 +8,11 @@
 
 | 内置工具名 | 典型职责 | 接待沙箱会话可用 |
 | --- | --- | --- |
-| `publish_card` | 在当前聊天消息流发布已声明的消息卡片（支持 `wait_for_result: true` 挂起等待人工 HITL 操作后恢复循环） | 否 |
-| `open_ui_app` | 自动打开或聚焦插件的右侧资源工作台（`kind: "app"`） | 否 |
-| `read_ui_app_context` | 读取右侧工作台的结构化 `model_context`、已声明的 `declared_actions`、实时 DOM 快照（含交互元素 `ref`）及可选视觉截图 | 否 |
+| `publish_card` | 在当前聊天消息流发布已声明的消息卡片（支持 `wait_for_result: true` 挂起等待人工 HITL 操作后恢复循环；助理模式下自动以 `CardRef` 内联渲染到主人私聊） | 否 |
+| `open_ui_app` | 自动打开或聚焦插件工作台（`kind: "app"`：协作模式在右侧资源栏展开，助理模式以居中工作台 Modal 弹出） | 否 |
+| `read_ui_app_context` | 读取工作台的结构化 `model_context`、已声明的 `declared_actions`、实时 DOM 快照（含交互元素 `ref`）及可选视觉截图 | 否 |
 | `act_ui_app` | 在用户授予 `interactive` 权限且处于 Build 模式时，调用工作台语义 `app_action` 或按 `snapshot_seq` 执行 1–5 步 DOM 操作 | 否 |
+| `request_credential`（`0.39.0+`） | **仅 Owner 桌面端主控可用**：在对话内弹出零明文凭据安全卡片，采集后写入 `SecretVault` 并返回一次性 `secretRef` 供插件 `*_ref` 工具参数注入 | 否（外部联系人与语音终端严禁注册） |
 | `notify_user` | 推送、原地更新或按 `tag` 撤回顶栏通知中心提醒 | 否 |
 
 ---
@@ -64,7 +65,10 @@
 - `arguments`（可选）：须符合该入口 `input_schema`（`<= 256 KiB`），用于定位初始 Tab、筛选条件或条目 ID；
 - `instance_key`（可选，`<= 64`）：复用或聚焦同名工作台标签实例，避免重复打开多个相同标签页。
 
-> **推荐体验**：当插件配置缺失或用户要求“帮我打开设置/查看看板”时，在 `SKILL.md` 中明确指示 Agent 直接调用 `open_ui_app(plugin="...", arguments={"tab": "settings"})`，用户无需手动去点「打开应用」。
+> **推荐体验与防空转红线**：
+> - 当插件配置缺失或用户要求“帮我打开设置/查看看板”时，在 `SKILL.md` 中明确指示 Agent 直接调用 `open_ui_app(plugin="...", arguments={"tab": "settings"})`，用户无需手动点击「打开应用」；
+> - 助理模式下，Owner 主控与 Owner 后台工作会话均可触发 `open_ui_app` 弹出居中工作台 Modal；若工作会话产出了卡片，主控 `publish_message` 时也会自动将其作为 `CardRef` 回挂到主人私聊；
+> - **禁止空转轮询**：调用 `open_ui_app` 后，如 `read_ui_app_context` 返回 `connecting` 或 `unavailable`，严禁循环重试拉长响应时间，应直接向用户汇报已打开工作台。
 
 ---
 
@@ -142,7 +146,17 @@
 
 ---
 
-### 2.5 `notify_user` — 主动通知用户
+### 2.5 `request_credential` — Owner 桌面端零明文凭据安全采集（Moki `0.39.0+`）
+
+当插件 MCP 工具返回结构化 `error_code: "auth_required"` 时，Owner 主控在桌面端会调用 `request_credential` 挂起当前 Run（Run-Boundary 异步 HITL，立即释放会话串行槽位不阻塞其他消息），向用户弹出独立安全输入卡：
+- 用户提交后，密文直接写入 `SecretVault` 跨平台密钥库，绝不进入会话历史与模型上下文；
+- 宿主恢复主控执行并下发带六元组作用域绑定（用户 / 会话 / 插件 / 工具 / 目标字段 / 一次性 TTL）的 `secretRef`（`sec_ref_...`）；
+- Agent 将 `secretRef` 传入插件配置工具对应的 `*_ref` 字段完成写入。
+- **跨端与接待降级**：钉钉、飞书与语音终端不弹出凭据卡，自动改为脱敏文字引导主人回 Moki 桌面端填写；外部联系人接待会话严禁注册 `request_credential`。
+
+---
+
+### 2.6 `notify_user` — 主动通知用户
 
 ```json
 {
@@ -169,10 +183,10 @@
 2. **正文聚焦执行主线**：
    - 写清输入核对 → 工具调用顺序 → 异常/未配置兜底 → 交付核验；
    - 长 API 文档、行业规则表、复杂 SQL/脚本模板放到 `references/`、`assets/`、`scripts/`，由 `SKILL.md` 按相对路径引导按需读取，避免污染首轮上下文。
-3. **写清 UI 与 MCP 协作链路**：
-   - 何时应调用 `open_ui_app` 主动拉起工作台（例如首次配置服务参数、查看复杂看板）；
-   - 何时应调用 `read_ui_app_context` / `act_ui_app` 协助用户填表或定位条目（严禁引导 Agent 索要明文密码或尝试填写敏感框，应明确要求由用户在 `data-sensitive="true"` 密码框亲自输入）；
-   - 何时通过 MCP 工具绑定渲染或调用 `publish_card` 推送轻量可视化卡片。
+3. **写清 UI、无头配置与助理模式快捷直办链路**：
+   - **快捷直办**：明确 1–3 步高频查询、发摘要卡片、打开工作台可直接由助理主控调用 `hot_tools` 完成，不必走多轮后台工作会话仪式；
+   - **无头配置**：遇到 `auth_required` 时优先配合宿主 `request_credential` + `*_ref` 零明文配置；复杂参数管理再通过 `open_ui_app` 引导打开工作台「服务设置」；
+   - **工作台联动**：说明何时调用 `read_ui_app_context` / `act_ui_app` 协助填表或定位条目（严禁引导 Agent 索要明文密码或尝试填写敏感框，敏感输入区由 `data-sensitive="true"` 硬隔离）。
 4. **诚实能力边界**：
    - 不要把插件未提供的工具或未授权的系统权限写成可用能力；
    - 涉及外部软件依赖（如 Docker、CAD 引擎）时，先通过健康检查工具验证可用性，不可达时直接用 `open_ui_app` 打开设置页引导用户配置。
